@@ -1,1 +1,1 @@
-{"name":"targetolog","private":true,"type":"module","scripts":{"test":"node tests/drafts.js && node tests/ui.js"},"dependencies":{"@vercel/blob":"3.0.0"}}
+{"name":"blackmedia-smm","private":true,"type":"module","scripts":{"test":"node tests/drafts.js && node tests/ui.js"},"dependencies":{"@vercel/blob":"3.0.0","@vercel/oidc":"latest"}}
