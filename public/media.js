@@ -66,7 +66,7 @@ function design(el,it){
  const sizes=story?[[1080,1920,'Сторис']]:vk?[[1590,400,'Обложка'],[1080,1920,'Мобильная'],[1000,1000,'Аватар'],[376,256,'Меню'],[1920,768,'Широкая']]:[[1080,1080,'Квадрат'],[1080,1350,'Портрет'],[1200,630,'Горизонтальный']]
  let slide=0,index=0
  it.art??={}
- el.innerHTML='<div class="row"><h2>'+names[tab]+'</h2><select id="size" aria-label="Размер">'+sizes.map(([w,h,n],i)=>'<option value="'+i+'">'+n+' · '+w+'×'+h+'</option>').join('')+'</select></div>'+(story?'<div class="files">'+[0,1,2].map(i=>button('slide'+i,'Кадр '+(i+1))).join('')+'</div>':'')+'<canvas id="art"></canvas><div class="row"><input aria-label="Цвет" type="color" id="color"><select id="style" aria-label="Стиль"><option value="0">Яркий</option><option value="1">Светлый</option><option value="2">Тёмный</option></select>'+button('photo','＋ Фото')+button('clear','Без фото')+'<input hidden type="file" id="image" accept="image/*"></div><label>Надпись<textarea id="caption" rows="2"></textarea></label><div class="row"><small>Изображение и текст можно менять</small>'+button('png','Скачать PNG','primary')+'</div>'
+ el.innerHTML='<div class="row"><h2>'+names[tab]+'</h2><select id="size" aria-label="Размер">'+sizes.map(([w,h,n],i)=>'<option value="'+i+'">'+n+' · '+w+'×'+h+'</option>').join('')+'</select></div>'+(story?'<div class="files">'+[0,1,2].map(i=>button('slide'+i,'Кадр '+(i+1))).join('')+'</div>':'')+'<canvas id="art"></canvas><div class="row"><input aria-label="Цвет" type="color" id="color"><select id="style" aria-label="Стиль"><option value="0">Яркий</option><option value="1">Светлый</option><option value="2">Тёмный</option></select>'+button('photo','＋ Фото')+button('imagine','✦ ИИ-фон','active')+button('clear','Без фото')+'<input hidden type="file" id="image" accept="image/*"></div><label>Надпись<textarea id="caption" rows="2"></textarea></label><div class="row"><small>Изображение и текст можно менять</small>'+button('png','Скачать PNG','primary')+'</div>'
  const c=$('art'),key=()=>[tab,index,slide].join('-'),photoKey=()=>project.id+'-'+selected+'-'+key()
  function draw(){
  const [w,h]=sizes[index];c.width=w;c.height=h
@@ -80,6 +80,21 @@ function design(el,it){
  if(story)[0,1,2].forEach(i=>click('slide'+i,()=>{slide=i;sync()}))
  $('size').onchange=e=>{index=+e.target.value;sync()}
  for(let k of ['color','style','caption'])$(k).oninput=()=>{project.color=$('color').value;it.art[key()]={style:$('style').value,text:$('caption').value};if(story)it.slides[slide]=$('caption').value;draw();save()}
+ click('imagine',()=>{
+ modal('Фон для макета','<label>Описание изображения<textarea id="prompt" rows="5"></textarea></label><p class="muted">Описание будет отправлено модели изображений через Vercel AI Gateway. Применяется тариф генерации изображений. Готовый макет сохраните в PNG.</p>'+button('picture','Создать фон','primary')+'<p id="picError"></p>')
+ $('prompt').value=[project.brand,it.shot,$('caption').value].filter(Boolean).join('. ')
+ click('picture',async()=>{
+ if(!code){$('picError').textContent='Подключите ИИ в верхнем меню и повторите.';return}
+ const btn=$('picture'),err=$('picError'),key=photoKey()
+ btn.disabled=true;err.textContent='Создаю изображение…'
+ try{
+ const result=await ai('image','Создай изображение для макета '+c.width+' × '+c.height+'. '+$('prompt').value)
+ const img=new Image();img.src=result.url;await img.decode();photos.set(key,img)
+ if(key===photoKey()&&c.isConnected)draw()
+ if(btn.isConnected)$('modal').close()
+ }catch(e){err.textContent=e.message}finally{btn.disabled=false}
+ })
+ })
  click('photo',()=>$('image').click());click('clear',()=>{photos.delete(photoKey());draw()})
  $('image').onchange=async e=>{const file=e.target.files[0];if(!file)return;const u=URL.createObjectURL(file),img=new Image();img.src=u;try{await img.decode();photos.set(photoKey(),img);draw()}catch{notice('Выберите JPG, PNG или WebP')}finally{URL.revokeObjectURL(u);e.target.value=''}}
  click('png',()=>c.toBlob(blob=>download(blob,'BlackMedia-'+key()+'.png')));sync()

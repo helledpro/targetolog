@@ -25,7 +25,9 @@ async function ai(task,text='',count=1,audio='',key=code){
  const o=await r.json();if(!r.ok)throw Error(o.error||'Ошибка сервера');return o
 }
 function auth(then){
- modal('Доступ к ИИ','<p>Для облачного режима введите личный код BlackMedia. Он действует в этой вкладке.</p><input id="pass" type="password" placeholder="Код из BlackMedia-Access.txt" autocomplete="off"><p class="muted">При генерации текст задания и звук встречи обрабатываются через Vercel AI Gateway и Google Gemini. Используйте данные с разрешения участников. Действуют лимиты и тарифы вашего аккаунта Vercel. Фото и клипы редактора остаются на устройстве.</p><p id="authmsg"></p><div class="row">'+button('offline',code?'Выйти из ИИ':'Без ИИ')+button('enter','Подключить','primary')+'</div>')
+ modal('Доступ к ИИ','<p>Для облачного режима введите личный код BlackMedia. Он действует в этой вкладке.</p><input id="pass" type="password" placeholder="Код из BlackMedia-Access.txt" autocomplete="off"><input type="file" id="keyfile" hidden accept=".txt"><button id="loadCode" class="plain">Загрузить код из файла</button><p class="muted">При генерации текст задания и звук встречи обрабатываются через Vercel AI Gateway и Google Gemini. Используйте данные с разрешения участников. Действуют лимиты и тарифы вашего аккаунта Vercel. Фото и клипы редактора остаются на устройстве.</p><p id="authmsg"></p><div class="row">'+button('offline',code?'Выйти из ИИ':'Без ИИ')+button('enter','Подключить','primary')+'</div>')
+ click('loadCode',()=>$('keyfile').click())
+ $('keyfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const value=(await f.text()).trim();if(!/^[a-f0-9]{40}$/.test(value))return $('authmsg').textContent='Выберите файл BlackMedia-Access.txt';$('pass').value=value}
  click('offline',()=>{code='';sessionStorage.removeItem('studio');$('modal').close();header(project?'projects':'home');if($('mode'))$('mode').textContent='Локальный режим';if(then&&!record)then()})
  click('enter',async()=>{try{let key=$('pass').value.trim();$('enter').disabled=true;await ai('check','',1,'',key);code=key;sessionStorage.setItem('studio',key);$('modal').close();header(project?'projects':'home');if($('mode'))$('mode').textContent='Облачный ИИ';if(then)then()}catch(e){$('authmsg').textContent=e.message}finally{$('enter').disabled=false}})
  $('pass').onkeydown=e=>{if(e.key==='Enter')$('enter').click()};$('pass').focus()
@@ -79,7 +81,7 @@ function localPlan(count){
  const brand=state.brief.split(/[.,!\n]/)[0].slice(0,55)
  const ideas=['С чего начать','Что выбрать','Как всё устроено','Частый вопрос','Первое знакомство','Что взять с собой','Разберём детали','Как подготовиться','Сравниваем варианты','Ваша история']
  const details=state.brief.split(/[.!?\n]/).map(s=>s.trim()).filter(s=>s.length>12&&!/аудитори|хотим|задача|бренд|цель|пишем|тон|нужно|сделай|создай|обращаем/i.test(s))
- return {brand,items:ideas.slice(0,count).map((s,i)=>{const fact=details[i%details.length]||brand;const cta=['Задайте вопрос в сообщениях группы.','Расскажите, что важно для вас при выборе.','Что показать подробнее? Напишите в комментариях.'][i%3]
+ return {brand,items:ideas.slice(0,count).map((s,i)=>{const fact=details[(i+1)%details.length]||brand;const cta=['Задайте вопрос в сообщениях группы.','Расскажите, что важно для вас при выборе.','Что показать подробнее? Напишите в комментариях.'][i%3]
  return {kind:['Пост','Сторис','Клип'][i%3],title:brand+' · '+s.toLowerCase(),body:s+'?\n\n'+fact+'.\n\n'+cta,slides:[s,fact,cta],shot:'Покажите общий план, крупную деталь и результат.'}})}
 }
 async function generate(){
@@ -98,12 +100,12 @@ function allProjects(){
  click('new',reset);projects.forEach((p,i)=>click('open'+i,()=>{project=p;selected=tab=0;openProject()}));click('load',()=>$('json').click())
  $('json').onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());if(x.format==='bm-brief-v1'){reset();state.brief=$('brief').value=[x.project,x.city,x.audience,x.copy,x.brief].filter(Boolean).join('\n');return}
  if(!Array.isArray(x.items)||!x.items.length||x.items.length>30||!x.items.every(i=>typeof i.title==='string'&&typeof i.body==='string'&&Array.isArray(i.slides)&&i.slides.length>=3&&i.slides.every(y=>typeof y==='string')))throw Error()
- state.task=0;state.brief=String(x.brief||'');make(x,false)
+ state.task=0;state.brief=String(x.brief||'');make(x,false);if(/^\d{4}-\d{2}-\d{2}$/.test(x.date)){project.date=x.date;save();openProject()}
  }catch{notice('Не удалось прочитать проект')}}}
 function reset(){state={task:0,ask:true,brief:'',count:7};record=null;start()}
 function openProject(){
  header('projects');root.innerHTML='<div class="row top"><h2>'+esc(project.brand)+'</h2><div class="row">'+button('revise','Изменить ТЗ')+button('export','Скачать проект','primary')+'</div></div><div class="tabs">'+names.map((n,i)=>button('tab'+i,n,i===tab?'active':'')).join('')+'</div><div class="workspace"><aside class="stack">'+project.items.map((it,i)=>'<button id="sel'+i+'" class="item '+(selected===i?'active':'')+'"><small>'+dateAt(i)+' · '+esc(it.kind)+'</small>'+esc(it.title)+'</button>').join('')+'</aside><section id="editor" class="panel"></section></div>'
- click('revise',()=>{state.brief=project.brief;state.task=tab;start()});click('export',()=>download(JSON.stringify(project,null,2),'BlackMedia.json','application/json'))
+ click('revise',()=>{state.brief=project.brief;state.task=tab;state.count=[3,5,7,10].includes(project.items.length)?project.items.length:7;start()});click('export',()=>download(JSON.stringify(project,null,2),'BlackMedia.json','application/json'))
  names.forEach((_,i)=>click('tab'+i,()=>{tab=i;openProject()}))
  project.items.forEach((_,i)=>click('sel'+i,()=>{selected=i;openProject()}))
  const it=project.items[selected],el=$('editor')
