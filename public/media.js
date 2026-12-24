@@ -81,7 +81,7 @@ function design(el,it){
  $('size').onchange=e=>{index=+e.target.value;sync()}
  for(let k of ['color','style','caption'])$(k).oninput=()=>{project.color=$('color').value;it.art[key()]={style:$('style').value,text:$('caption').value};if(story)it.slides[slide]=$('caption').value;draw();save()}
  click('imagine',()=>{
- modal('Фон для макета','<label>Описание изображения<textarea id="prompt" rows="5"></textarea></label><p class="muted">Описание будет отправлено модели изображений через Vercel AI Gateway. Применяется тариф генерации изображений. Готовый макет сохраните в PNG.</p>'+button('picture','Создать фон','primary')+'<p id="picError"></p>')
+ modal('Фон для макета','<label>Описание изображения<textarea id="prompt" rows="5"></textarea></label><p class="muted">Описание будет отправлено модели изображений у выбранного провайдера ИИ. Генерация оплачивается отдельно. Готовый макет сохраните в PNG.</p>'+button('picture','Создать фон','primary')+'<p id="picError"></p>')
  $('prompt').value=[project.brand,it.shot,$('caption').value].filter(Boolean).join('. ')
  click('picture',async()=>{
  if(!code){$('picError').textContent='Подключите ИИ в верхнем меню и повторите.';return}

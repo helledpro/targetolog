@@ -9,6 +9,7 @@ const icons=[
 '<rect x="4" y="8" width="41" height="33" rx="5" fill="#8bb4ff"/><path d="M5 18h39M11 13h1m5 0h1"/><circle cx="15" cy="29" r="6" fill="#fff"/><path d="M26 26h12m-12 6h8"/>']
 const svg=(p,w=48)=>'<svg viewBox="0 0 48 48" width="'+w+'" height="'+w+'" fill="none" stroke="#26202e" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4">'+p+'</svg>'
 const demo='Керамика «Тёплый круг», Вологда. Хотим увеличить записи на мастер-классы через сообщения ВК. Аудитория — взрослые, которые ищут необычный способ провести выходной. Гости лепят и расписывают свою кружку. Ведущий помогает на каждом этапе. Обращаемся на «вы», пишем тепло и без пафоса.'
+let provider=sessionStorage.getItem('studioProvider')||'Облачный режим'
 let state={task:0,ask:true,brief:'',count:7},record=null,projects=[],selected=0,tab=0,project,code=sessionStorage.getItem('studio')||'',pending=false,toastTimer
 try{projects=JSON.parse(localStorage.getItem('bm-smm-v1')||'[]')}catch{}
 function notice(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.display='none',4500)}
@@ -16,7 +17,7 @@ function button(id,title,cls='soft'){return '<button class="'+cls+'" id="'+id+'"
 function modal(title,body){$('inside').innerHTML='<div class="row"><h2>'+esc(title)+'</h2>'+button('close','Закрыть','plain')+'</div>'+body;click('close',()=>$('modal').close());$('modal').showModal()}
 function download(data,name,type){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 function save(){const next=[project,...projects.filter(p=>p.id!==project.id)];projects=next;try{localStorage.setItem('bm-smm-v1',JSON.stringify(next));return true}catch{notice('Память заполнена. Скачайте проект в JSON.');return false}}
-function header(page){for(let id of ['home','projects'])$(id).classList.toggle('active',id===page);$('access').innerHTML='<i class="'+(code?'on':'')+'"></i>'+(code?'ИИ подключён':'Подключить ИИ')}
+function header(page){for(let id of ['home','projects'])$(id).classList.toggle('active',id===page);$('access').innerHTML='<i class="'+(code?'on':'')+'"></i>'+(code?esc(provider):'Подключить ИИ')}
 function lock(b){pending=b;document.querySelectorAll('header button,main button,main select,main textarea').forEach(el=>el.disabled=b)}
 function status(t){if($('status'))$('status').textContent=t;else notice(t)}
 async function ai(task,text='',count=1,audio='',key=code){
@@ -25,11 +26,11 @@ async function ai(task,text='',count=1,audio='',key=code){
  const o=await r.json();if(!r.ok)throw Error(o.error||'Ошибка сервера');return o
 }
 function auth(then){
- modal('Доступ к ИИ','<p>Для облачного режима введите личный код BlackMedia. Он действует в этой вкладке.</p><input id="pass" type="password" placeholder="Код из BlackMedia-Access.txt" autocomplete="off"><input type="file" id="keyfile" hidden accept=".txt"><button id="loadCode" class="plain">Загрузить код из файла</button><p class="muted">При генерации текст задания и звук встречи обрабатываются через Vercel AI Gateway и Google Gemini. Используйте данные с разрешения участников. Действуют лимиты и тарифы вашего аккаунта Vercel. Фото и клипы редактора остаются на устройстве.</p><p id="authmsg"></p><div class="row">'+button('offline',code?'Выйти из ИИ':'Без ИИ')+button('enter','Подключить','primary')+'</div>')
+ modal('Доступ к ИИ','<p>Введите личный код BlackMedia. Ключ OpenAI сюда вводить нельзя.</p><input id="pass" type="password" placeholder="Код из BlackMedia-Access.txt" autocomplete="off"><input type="file" id="keyfile" hidden accept=".txt"><button id="loadCode" class="plain">Загрузить код из файла</button><p class="muted">Если на сервере задан ключ OpenAI, задания и звук встречи обрабатывает OpenAI. Иначе используется Gemini через Vercel AI Gateway. Генерация оплачивается по тарифу провайдера. Получите разрешение участников встречи. Фото и клипы редактора остаются на устройстве.</p><p id="authmsg"></p><div class="row">'+button('offline',code?'Выйти из ИИ':'Без ИИ')+button('enter','Подключить','primary')+'</div>')
  click('loadCode',()=>$('keyfile').click())
  $('keyfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const value=(await f.text()).trim();if(!/^[a-f0-9]{40}$/.test(value))return $('authmsg').textContent='Выберите файл BlackMedia-Access.txt';$('pass').value=value}
- click('offline',()=>{code='';sessionStorage.removeItem('studio');$('modal').close();header(project?'projects':'home');if($('mode'))$('mode').textContent='Локальный режим';if(then&&!record)then()})
- click('enter',async()=>{try{let key=$('pass').value.trim();$('enter').disabled=true;await ai('check','',1,'',key);code=key;sessionStorage.setItem('studio',key);$('modal').close();header(project?'projects':'home');if($('mode'))$('mode').textContent='Облачный ИИ';if(then)then()}catch(e){$('authmsg').textContent=e.message}finally{$('enter').disabled=false}})
+ click('offline',()=>{code='';sessionStorage.removeItem('studio');sessionStorage.removeItem('studioProvider');$('modal').close();header(project?'projects':'home');if($('mode'))$('mode').textContent='Локальный режим';if(then&&!record)then()})
+ click('enter',async()=>{try{let key=$('pass').value.trim();if(!/^[a-f0-9]{40}$/.test(key))throw Error('Используйте код из BlackMedia-Access.txt. Ключ OpenAI добавляется только на сервере.');$('enter').disabled=true;const access=await ai('check','',1,'',key);provider=access.provider;sessionStorage.setItem('studioProvider',provider);code=key;sessionStorage.setItem('studio',key);$('modal').close();header(project?'projects':'home');if($('mode'))$('mode').textContent=provider;if(then)then()}catch(e){$('authmsg').textContent=e.message}finally{$('enter').disabled=false}})
  $('pass').onkeydown=e=>{if(e.key==='Enter')$('enter').click()};$('pass').focus()
 }
 function start(){
@@ -37,7 +38,7 @@ function start(){
  $('brief').value=state.brief;$('brief').oninput=e=>state.brief=e.target.value
  $('count').value=state.count;$('count').onchange=e=>state.count=+e.target.value
  $('tools').innerHTML=names.map((n,i)=>'<button class="tile" id="t'+i+'">'+svg(icons[i])+n+'<b>↗</b></button>').join('')
- $('mode').textContent=code?'Облачный ИИ':'Локальный режим'
+ $('mode').textContent=code?provider:'Локальный режим'
  $('attach').innerHTML=svg('<path d="M36 21L21 36a9 9 0 01-13-13L26 5a12 12 0 0117 17L24 41M32 13L16 29" stroke-width="3.5"/>',19)+'Телемост'
  function refresh(){
  $('ask').classList.toggle('chosen',state.ask);$('auto').classList.toggle('chosen',!state.ask)
@@ -122,3 +123,7 @@ function openProject(){
  window.scrollTo(0,0)
 }
 click('brand',start);click('home',start);click('projects',allProjects);click('access',()=>auth());start()
+if(code)ai('check').then(o=>{
+ provider=o.provider;sessionStorage.setItem('studioProvider',provider)
+ header(project?'projects':'home');if($('mode'))$('mode').textContent=provider
+}).catch(()=>{})
